@@ -1,0 +1,1424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MultiverseFFA — Server Store</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;600&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #07060a;
+    --deep: #0d0b12;
+    --surface: #16121f;
+    --raised: #1f1930;
+    --border: #2e2445;
+    --muted: #6b5a80;
+    --text: #c4b8d4;
+    --light: #ede5f5;
+    --gold: #a855f7;
+    --gold-bright: #d08ef8;
+    --gold-dim: #5b21a8;
+
+    /* Per-rank colours */
+    --theobald: #7ab8e8;
+    --theobald-dim: #2a4a6a;
+    --manepear: #72c47a;
+    --manepear-dim: #1e4a22;
+    --flamefrags: #e8702a;
+    --flamefrags-dim: #6a2a0a;
+    --wemmbu: #c060f0;
+    --wemmbu-dim: #4a1a70;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--text);
+    font-family: 'Crimson Pro', Georgia, serif;
+    font-size: 17px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* Noise overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -5%, rgba(168,85,247,0.22) 0%, transparent 65%),
+      radial-gradient(ellipse 40% 30% at 85% 85%, rgba(192,96,240,0.12) 0%, transparent 55%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* Scanline texture */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,0.006) 3px, rgba(255,255,255,0.006) 4px);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* PARTICLES */
+  .particles { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+  .particle {
+    position: absolute; border-radius: 50%; opacity: 0;
+    animation: float-up linear infinite;
+  }
+  @keyframes float-up {
+    0%   { opacity: 0; transform: translateY(0) translateX(0); }
+    10%  { opacity: 0.7; }
+    90%  { opacity: 0.15; }
+    100% { opacity: 0; transform: translateY(-100vh) translateX(20px); }
+  }
+
+  /* NAV */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(7,6,10,0.92);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  nav {
+    max-width: 1280px; margin: 0 auto; padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 62px;
+  }
+  .nav-logo {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 1rem; color: var(--gold-bright);
+    text-decoration: none;
+    text-shadow: 0 0 18px rgba(240,192,96,0.45);
+    letter-spacing: 0.04em;
+    display: flex; align-items: center; gap: 0.6rem;
+  }
+  .nav-links { display: flex; gap: 2rem; list-style: none; }
+  .nav-links a {
+    font-family: 'Cinzel', serif; font-size: 0.7rem;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--muted); text-decoration: none;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--gold-bright); }
+  .nav-right { display: flex; gap: 1rem; align-items: center; }
+  .nav-server {
+    font-family: 'Cinzel', serif; font-size: 0.65rem;
+    letter-spacing: 0.1em; color: var(--muted);
+    border: 1px solid var(--border); padding: 0.35rem 0.9rem;
+    cursor: pointer; transition: all 0.2s; background: transparent;
+  }
+  .nav-server:hover { border-color: var(--muted); color: var(--text); }
+  .nav-discord {
+    font-family: 'Cinzel', serif; font-size: 0.65rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: #7289da; border: 1px solid rgba(114,137,218,0.3);
+    padding: 0.35rem 0.9rem; text-decoration: none;
+    transition: all 0.2s;
+  }
+  .nav-discord:hover { background: rgba(114,137,218,0.1); border-color: #7289da; }
+
+  /* HERO */
+  .hero {
+    position: relative; z-index: 2;
+    padding: 6rem 2rem 5rem;
+    text-align: center;
+    overflow: hidden;
+  }
+  .hero-crown { font-size: 3.5rem; display: block; margin-bottom: 1.2rem; animation: bob 3s ease-in-out infinite; }
+  @keyframes bob {
+    0%,100% { transform: translateY(0); filter: drop-shadow(0 0 8px rgba(201,149,58,0.4)); }
+    50% { transform: translateY(-8px); filter: drop-shadow(0 0 22px rgba(201,149,58,0.7)); }
+  }
+  .hero-eyebrow {
+    font-family: 'Cinzel', serif; font-size: 0.65rem;
+    letter-spacing: 0.45em; text-transform: uppercase;
+    color: var(--gold-dim); margin-bottom: 0.8rem;
+    animation: fadein 0.8s ease 0.2s both;
+  }
+  .hero-title {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: clamp(2.2rem, 6vw, 5rem); font-weight: 900;
+    color: var(--light); line-height: 1.08; margin-bottom: 0.6rem;
+    text-shadow: 0 2px 40px rgba(192,96,240,0.2);
+    animation: fadein 0.8s ease 0.4s both;
+  }
+  .hero-title em { color: var(--gold-bright); font-style: normal; }
+  .hero-sub {
+    font-size: 1.1rem; font-style: italic; color: var(--muted);
+    max-width: 480px; margin: 0 auto 2.5rem;
+    animation: fadein 0.8s ease 0.6s both;
+  }
+  .hero-btns {
+    display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;
+    animation: fadein 0.8s ease 0.8s both;
+  }
+
+  /* BUTTONS */
+  .btn {
+    font-family: 'Cinzel', serif; font-size: 0.72rem;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    text-decoration: none; display: inline-block;
+    padding: 0.85rem 2.2rem; cursor: pointer;
+    clip-path: polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
+    transition: all 0.2s; border: none;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: #fff; font-weight: 700;
+  }
+  .btn-gold:hover { filter: brightness(1.2); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(168,85,247,0.45); }
+  .btn-ghost {
+    background: transparent; color: var(--text);
+    border: 1px solid var(--border);
+    clip-path: none; padding: 0.85rem 2.2rem;
+  }
+  .btn-ghost:hover { border-color: var(--muted); color: var(--light); }
+
+  /* LAYOUT */
+  .page-body {
+    position: relative; z-index: 2;
+    max-width: 1280px; margin: 0 auto; padding: 0 2rem 6rem;
+    display: grid; grid-template-columns: 1fr 280px; gap: 2.5rem;
+  }
+  @media(max-width: 900px) { .page-body { grid-template-columns: 1fr; } .sidebar { order: -1; } }
+
+  /* SECTION HEADER */
+  .sh { margin-bottom: 2rem; }
+  .sh-label {
+    font-family: 'Cinzel', serif; font-size: 0.6rem;
+    letter-spacing: 0.4em; text-transform: uppercase;
+    color: var(--gold-dim); display: block; margin-bottom: 0.4rem;
+  }
+  .sh-title {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: clamp(1.4rem, 3vw, 2rem); color: var(--light);
+  }
+  .sh-line {
+    height: 1px; margin-top: 0.8rem;
+    background: linear-gradient(to right, var(--border), transparent);
+  }
+
+  /* RANK CARDS */
+  .ranks-grid { display: flex; flex-direction: column; gap: 1.2rem; }
+
+  .rank-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: grid; grid-template-columns: auto 1fr auto;
+    align-items: center; gap: 1.5rem;
+    padding: 1.4rem 1.6rem;
+    position: relative; overflow: hidden;
+    transition: transform 0.25s, box-shadow 0.25s;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+  .rank-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(100deg, rgba(255,255,255,0.025) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  .rank-card:hover { transform: translateX(5px); }
+
+  /* Accent left bar */
+  .rank-card::after {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  }
+  .rank-theobald::after  { background: var(--theobald); box-shadow: 2px 0 12px rgba(122,184,232,0.4); }
+  .rank-manepear::after  { background: var(--manepear); box-shadow: 2px 0 12px rgba(114,196,122,0.4); }
+  .rank-flamefrags::after{ background: var(--flamefrags); box-shadow: 2px 0 12px rgba(232,112,42,0.45); }
+  .rank-wemmbu::after    { background: var(--wemmbu); box-shadow: 2px 0 12px rgba(192,96,240,0.5); }
+
+  .rank-theobald  { border-color: rgba(122,184,232,0.25); }
+  .rank-manepear  { border-color: rgba(114,196,122,0.25); }
+  .rank-flamefrags{ border-color: rgba(232,112,42,0.3); }
+  .rank-wemmbu    { border-color: rgba(192,96,240,0.35); }
+
+  .rank-theobald:hover  { box-shadow: 4px 0 24px rgba(122,184,232,0.15), 0 4px 24px rgba(122,184,232,0.1); }
+  .rank-manepear:hover  { box-shadow: 4px 0 24px rgba(114,196,122,0.15), 0 4px 24px rgba(114,196,122,0.1); }
+  .rank-flamefrags:hover{ box-shadow: 4px 0 24px rgba(232,112,42,0.2),  0 4px 24px rgba(232,112,42,0.12); }
+  .rank-wemmbu:hover    { box-shadow: 4px 0 24px rgba(192,96,240,0.2),  0 4px 24px rgba(192,96,240,0.12); }
+
+  .rank-icon-wrap {
+    width: 60px; height: 60px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem; flex-shrink: 0;
+  }
+  .rank-theobald  .rank-icon-wrap { background: rgba(122,184,232,0.1); border: 1px solid rgba(122,184,232,0.2); }
+  .rank-manepear  .rank-icon-wrap { background: rgba(114,196,122,0.1); border: 1px solid rgba(114,196,122,0.2); }
+  .rank-flamefrags .rank-icon-wrap{ background: rgba(232,112,42,0.1); border: 1px solid rgba(232,112,42,0.2); }
+  .rank-wemmbu    .rank-icon-wrap { background: rgba(192,96,240,0.1); border: 1px solid rgba(192,96,240,0.25); }
+
+  .rank-info { min-width: 0; }
+  .rank-name {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 1.25rem; font-weight: 700; display: block;
+    margin-bottom: 0.2rem;
+  }
+  .rank-theobald  .rank-name { color: var(--theobald); }
+  .rank-manepear  .rank-name { color: var(--manepear); }
+  .rank-flamefrags .rank-name{ color: var(--flamefrags); }
+  .rank-wemmbu    .rank-name { color: var(--wemmbu); }
+
+  .rank-desc { font-size: 0.85rem; color: var(--muted); font-style: italic; margin-bottom: 0.6rem; }
+
+  .rank-perks-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .perk-tag {
+    font-size: 0.7rem; padding: 0.15rem 0.55rem;
+    border-radius: 2px; border: 1px solid;
+    font-family: 'Cinzel', serif; letter-spacing: 0.05em;
+  }
+  .rank-theobald  .perk-tag { color: var(--theobald);  border-color: var(--theobald-dim);  background: rgba(122,184,232,0.06); }
+  .rank-manepear  .perk-tag { color: var(--manepear);  border-color: var(--manepear-dim);  background: rgba(114,196,122,0.06); }
+  .rank-flamefrags .perk-tag{ color: var(--flamefrags);border-color: var(--flamefrags-dim);background: rgba(232,112,42,0.06); }
+  .rank-wemmbu    .perk-tag { color: var(--wemmbu);    border-color: var(--wemmbu-dim);    background: rgba(192,96,240,0.06); }
+
+  .rank-buy-col { flex-shrink: 0; text-align: right; }
+  .rank-price {
+    font-family: 'Cinzel', serif; font-size: 1.6rem; font-weight: 600;
+    display: block; margin-bottom: 0.5rem; color: var(--light);
+  }
+  .rank-price sup { font-size: 0.8rem; vertical-align: super; }
+  .rank-buy-btn {
+    font-family: 'Cinzel', serif; font-size: 0.65rem;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 0.55rem 1.3rem; cursor: pointer;
+    text-decoration: none; display: inline-block;
+    border: 1px solid; background: transparent;
+    transition: all 0.2s;
+    clip-path: polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+    white-space: nowrap;
+  }
+  .rank-theobald  .rank-buy-btn { color: var(--theobald);  border-color: var(--theobald-dim); }
+  .rank-manepear  .rank-buy-btn { color: var(--manepear);  border-color: var(--manepear-dim); }
+  .rank-flamefrags .rank-buy-btn{ color: var(--flamefrags);border-color: var(--flamefrags-dim); }
+  .rank-wemmbu    .rank-buy-btn { color: var(--wemmbu);    border-color: var(--wemmbu-dim); }
+  .rank-theobald  .rank-buy-btn:hover { background: rgba(122,184,232,0.12); border-color: var(--theobald); }
+  .rank-manepear  .rank-buy-btn:hover { background: rgba(114,196,122,0.12); border-color: var(--manepear); }
+  .rank-flamefrags .rank-buy-btn:hover{ background: rgba(232,112,42,0.12); border-color: var(--flamefrags); }
+  .rank-wemmbu    .rank-buy-btn:hover { background: rgba(192,96,240,0.12); border-color: var(--wemmbu); }
+
+  .badge-popular {
+    position: absolute; top: 10px; right: -1px;
+    background: var(--wemmbu); color: #fff;
+    font-family: 'Cinzel', serif; font-size: 0.5rem;
+    letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700;
+    padding: 0.2rem 0.65rem;
+    clip-path: polygon(8px 0,100% 0,100% 100%,0 100%);
+  }
+
+  /* SIDEBAR */
+  .sidebar { display: flex; flex-direction: column; gap: 1.5rem; }
+
+  .sidebar-card {
+    background: var(--surface); border: 1px solid var(--border); padding: 1.4rem;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+  .sidebar-title {
+    font-family: 'Cinzel', serif; font-size: 0.65rem;
+    letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--gold-dim); margin-bottom: 1rem;
+    padding-bottom: 0.6rem; border-bottom: 1px solid var(--border);
+  }
+
+  /* IP copy */
+  .ip-box {
+    background: var(--raised); border: 1px solid var(--border);
+    padding: 0.7rem 1rem; display: flex; align-items: center;
+    justify-content: space-between; cursor: pointer; transition: border-color 0.2s;
+    margin-bottom: 0.8rem;
+  }
+  .ip-box:hover { border-color: var(--gold-dim); }
+  .ip-text { font-family: 'Cinzel', serif; font-size: 0.75rem; color: var(--text); }
+  .ip-copy { font-size: 0.65rem; color: var(--muted); }
+  .ip-copied { color: var(--manepear) !important; }
+
+  /* Recent payments */
+  .payment-list { display: flex; flex-direction: column; gap: 0.6rem; }
+  .payment-item { display: flex; align-items: center; gap: 0.7rem; }
+  .payment-avatar {
+    width: 28px; height: 28px; border-radius: 3px;
+    background: var(--raised); border: 1px solid var(--border);
+    overflow: hidden; flex-shrink: 0;
+  }
+  .payment-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .payment-name { font-family: 'Cinzel', serif; font-size: 0.7rem; color: var(--text); }
+  .payment-rank { font-size: 0.7rem; font-style: italic; }
+
+  /* Compare table */
+  .compare-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 0.5rem; }
+  .compare-table th {
+    font-family: 'Cinzel', serif; font-size: 0.55rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--border);
+    text-align: center;
+  }
+  .compare-table th:first-child { text-align: left; }
+  .compare-table td { padding: 0.45rem 0.4rem; border-bottom: 1px solid rgba(46,36,69,0.5); text-align: center; color: var(--muted); font-size: 0.75rem; }
+  .compare-table td:first-child { text-align: left; color: var(--text); }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .ct  { font-size: 0.75rem; }
+  .ct-b { color: var(--theobald); }
+  .ct-g { color: var(--manepear); }
+  .ct-o { color: var(--flamefrags); }
+  .ct-p { color: var(--wemmbu); }
+  .cx  { color: rgba(255,255,255,0.12); font-size: 0.7rem; }
+
+  /* FOOTER */
+  footer {
+    position: relative; z-index: 2;
+    border-top: 1px solid var(--border);
+    padding: 2.5rem 2rem;
+    text-align: center;
+  }
+  .footer-logo { font-family: 'Cinzel Decorative', serif; font-size: 1.2rem; color: var(--gold-bright); margin-bottom: 0.3rem; }
+  .footer-sub { font-style: italic; color: var(--muted); font-size: 0.85rem; margin-bottom: 1.5rem; }
+  .footer-links { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; list-style: none; margin-bottom: 1.5rem; }
+  .footer-links a { font-family: 'Cinzel', serif; font-size: 0.6rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+  .footer-links a:hover { color: var(--gold); }
+  .footer-copy { font-size: 0.72rem; color: rgba(107,90,128,0.4); }
+  .pay-icons { display: flex; gap: 0.6rem; justify-content: center; margin-bottom: 1.2rem; opacity: 0.5; font-size: 0.7rem; color: var(--muted); font-family: 'Cinzel', serif; letter-spacing: 0.1em; }
+
+  /* Animations */
+  @keyframes fadein { from { opacity:0; transform: translateY(14px); } to { opacity:1; transform: translateY(0); } }
+  .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.55s ease, transform 0.55s ease; }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+  .d1 { transition-delay: 0.05s; } .d2 { transition-delay: 0.12s; } .d3 { transition-delay: 0.2s; } .d4 { transition-delay: 0.28s; }
+
+  @media(max-width:680px) {
+    .nav-links, .nav-discord { display: none; }
+    .rank-card { grid-template-columns: auto 1fr; }
+    .rank-buy-col { display: none; }
+  }
+
+  /* ======================== PAYMENT MODAL ======================== */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 500;
+    background: rgba(7,6,10,0.88);
+    backdrop-filter: blur(18px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  .modal-backdrop.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    width: 100%; max-width: 520px;
+    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+    transform: translateY(24px) scale(0.97);
+    transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    position: relative; overflow: hidden;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-backdrop.open .modal { transform: translateY(0) scale(1); }
+
+  /* Shimmer top border */
+  .modal::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), var(--gold-bright), transparent);
+    animation: shimmer 2.5s ease-in-out infinite;
+  }
+  @keyframes shimmer {
+    0%,100% { opacity: 0.4; } 50% { opacity: 1; }
+  }
+
+  .modal-header {
+    padding: 1.6rem 1.8rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 1rem;
+    position: relative;
+  }
+  .modal-rank-icon {
+    width: 52px; height: 52px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.8rem; flex-shrink: 0;
+    background: var(--raised); border: 1px solid var(--border);
+  }
+  .modal-rank-info { flex: 1; min-width: 0; }
+  .modal-eyebrow {
+    font-family: 'Cinzel', serif; font-size: 0.55rem;
+    letter-spacing: 0.35em; text-transform: uppercase;
+    color: var(--gold-dim); display: block; margin-bottom: 0.2rem;
+  }
+  .modal-rank-name {
+    font-family: 'Cinzel Decorative', serif;
+    font-size: 1.15rem; font-weight: 700;
+    color: var(--light); display: block;
+  }
+  .modal-price-wrap {
+    text-align: right; flex-shrink: 0;
+  }
+  .modal-price-label {
+    font-family: 'Cinzel', serif; font-size: 0.55rem;
+    letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--muted); display: block; margin-bottom: 0.1rem;
+  }
+  .modal-price-amount {
+    font-family: 'Cinzel', serif; font-size: 1.7rem; font-weight: 600;
+    color: var(--light);
+  }
+  .modal-price-amount sup { font-size: 0.9rem; vertical-align: super; }
+
+  .modal-close {
+    position: absolute; top: 1rem; right: 1rem;
+    width: 28px; height: 28px; cursor: pointer;
+    background: var(--raised); border: 1px solid var(--border);
+    color: var(--muted); font-size: 0.75rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; clip-path: polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);
+  }
+  .modal-close:hover { border-color: var(--muted); color: var(--light); }
+
+  /* Payment method tabs */
+  .pay-methods {
+    padding: 1.2rem 1.8rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .pay-methods-label {
+    font-family: 'Cinzel', serif; font-size: 0.55rem;
+    letter-spacing: 0.3em; text-transform: uppercase;
+    color: var(--gold-dim); margin-bottom: 0.85rem; display: block;
+  }
+  .pay-methods-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.55rem;
+  }
+  .pay-method-btn {
+    background: var(--raised); border: 1px solid var(--border);
+    padding: 0.65rem 0.5rem; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+    transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .pay-method-btn::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(168,85,247,0.08), transparent);
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .pay-method-btn:hover::before { opacity: 1; }
+  .pay-method-btn:hover { border-color: var(--gold-dim); }
+  .pay-method-btn.active {
+    border-color: var(--gold);
+    background: rgba(168,85,247,0.12);
+  }
+  .pay-method-btn.active::before { opacity: 1; }
+  .pay-method-icon { width: 32px; height: 20px; display: flex; align-items: center; justify-content: center; }
+  .pay-method-name {
+    font-family: 'Cinzel', serif; font-size: 0.55rem;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); transition: color 0.2s;
+    text-align: center;
+  }
+  .pay-method-btn.active .pay-method-name,
+  .pay-method-btn:hover .pay-method-name { color: var(--text); }
+
+  /* Payment forms */
+  .pay-form-area { padding: 1.4rem 1.8rem; }
+
+  .pay-panel { display: none; }
+  .pay-panel.active { display: block; }
+
+  /* Form fields */
+  .field-group { margin-bottom: 1rem; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+  .field-label {
+    font-family: 'Cinzel', serif; font-size: 0.58rem;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--muted); display: block; margin-bottom: 0.4rem;
+  }
+  .field-input {
+    width: 100%; background: var(--raised);
+    border: 1px solid var(--border);
+    color: var(--text); font-family: 'Crimson Pro', Georgia, serif;
+    font-size: 1rem; padding: 0.65rem 0.9rem;
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .field-input:focus {
+    border-color: var(--gold-dim);
+    box-shadow: 0 0 0 2px rgba(168,85,247,0.12);
+  }
+  .field-input::placeholder { color: rgba(107,90,128,0.5); }
+  .field-input.error { border-color: #e87070; }
+
+  /* Card number input with icon */
+  .field-card-wrap { position: relative; }
+  .field-card-wrap .field-input { padding-right: 3rem; }
+  .field-card-scheme {
+    position: absolute; right: 0.8rem; top: 50%;
+    transform: translateY(-50%); font-size: 0.75rem;
+    color: var(--muted); font-family: 'Cinzel', serif; font-weight: 600;
+    letter-spacing: 0.04em; pointer-events: none;
+    transition: color 0.2s;
+  }
+
+  /* Express pay buttons */
+  .express-pay-btn {
+    width: 100%; padding: 0.9rem; cursor: pointer;
+    border: 1px solid var(--border); background: var(--raised);
+    display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+    transition: all 0.2s; margin-bottom: 0.65rem;
+  }
+  .express-pay-btn:hover {
+    border-color: var(--muted); background: rgba(255,255,255,0.04);
+  }
+  .express-pay-btn:active { transform: scale(0.99); }
+  .express-pay-label {
+    font-family: 'Cinzel', serif; font-size: 0.68rem;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--text);
+  }
+
+  /* Apple Pay special */
+  .apple-pay-btn {
+    background: #fff; border-color: rgba(255,255,255,0.2);
+  }
+  .apple-pay-btn .express-pay-label { color: #000; }
+  .apple-pay-btn:hover { background: #f0f0f0; border-color: rgba(255,255,255,0.4); }
+
+  /* Google Pay */
+  .google-pay-btn {
+    background: #1a1a1f; border-color: rgba(255,255,255,0.12);
+  }
+
+  /* PayPal */
+  .paypal-btn {
+    background: #003087; border-color: rgba(0,112,243,0.3);
+  }
+  .paypal-btn:hover { background: #003a9e; border-color: rgba(0,112,243,0.5); }
+  .paypal-btn .express-pay-label { color: #fff; }
+
+  /* CashApp */
+  .cashapp-btn {
+    background: #00d64f; border-color: rgba(0,214,79,0.3);
+  }
+  .cashapp-btn:hover { background: #00c047; }
+  .cashapp-btn .express-pay-label { color: #000; }
+
+  /* Crypto panel */
+  .crypto-options { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 1.2rem; }
+  .crypto-option {
+    background: var(--raised); border: 1px solid var(--border);
+    padding: 0.7rem 0.9rem; cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; gap: 0.6rem;
+  }
+  .crypto-option:hover { border-color: var(--gold-dim); }
+  .crypto-option.selected { border-color: var(--gold); background: rgba(168,85,247,0.1); }
+  .crypto-symbol {
+    font-family: 'Cinzel', serif; font-size: 0.65rem;
+    font-weight: 700; color: var(--gold-bright);
+    width: 28px; text-align: center;
+  }
+  .crypto-name { font-family: 'Cinzel', serif; font-size: 0.6rem; letter-spacing: 0.06em; color: var(--muted); }
+  .crypto-address-wrap {
+    background: var(--raised); border: 1px solid var(--border);
+    padding: 0.75rem 1rem; display: flex; align-items: center;
+    justify-content: space-between; gap: 0.5rem; margin-bottom: 1.2rem;
+  }
+  .crypto-address { font-family: 'Cinzel', serif; font-size: 0.55rem; color: var(--muted); word-break: break-all; }
+  .crypto-copy-btn {
+    flex-shrink: 0; font-family: 'Cinzel', serif; font-size: 0.55rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--gold); border: 1px solid var(--gold-dim);
+    background: transparent; padding: 0.3rem 0.6rem; cursor: pointer;
+    transition: all 0.2s; white-space: nowrap;
+  }
+  .crypto-copy-btn:hover { background: rgba(168,85,247,0.1); }
+
+  /* Bank transfer */
+  .bank-info { margin-bottom: 1.2rem; }
+  .bank-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0.55rem 0; border-bottom: 1px solid rgba(46,36,69,0.5);
+  }
+  .bank-row:last-child { border-bottom: none; }
+  .bank-key {
+    font-family: 'Cinzel', serif; font-size: 0.6rem;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+  }
+  .bank-val { font-family: 'Crimson Pro', serif; font-size: 0.9rem; color: var(--text); }
+
+  /* Divider */
+  .pay-divider {
+    display: flex; align-items: center; gap: 0.8rem;
+    margin: 1rem 0; color: var(--muted); font-size: 0.7rem;
+    font-family: 'Cinzel', serif; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .pay-divider::before, .pay-divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* Submit button */
+  .pay-submit {
+    width: 100%; padding: 0.95rem;
+    font-family: 'Cinzel', serif; font-size: 0.72rem;
+    letter-spacing: 0.18em; text-transform: uppercase; font-weight: 700;
+    cursor: pointer; border: none;
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    color: #fff;
+    clip-path: polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
+    transition: all 0.25s; position: relative; overflow: hidden;
+  }
+  .pay-submit::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.12), transparent);
+    pointer-events: none;
+  }
+  .pay-submit:hover { filter: brightness(1.2); transform: translateY(-2px); box-shadow: 0 8px 28px rgba(168,85,247,0.45); }
+  .pay-submit:active { transform: translateY(0); }
+  .pay-submit.loading { opacity: 0.7; cursor: not-allowed; }
+
+  /* Security line */
+  .pay-secure {
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+    margin-top: 0.85rem; padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
+    font-family: 'Cinzel', serif; font-size: 0.55rem;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: rgba(107,90,128,0.6);
+  }
+  .pay-secure svg { opacity: 0.4; }
+
+  /* Error message */
+  .field-error {
+    font-size: 0.72rem; color: #e87070; font-style: italic;
+    margin-top: 0.3rem; display: none;
+  }
+  .field-error.show { display: block; }
+
+  /* Success state */
+  .pay-success {
+    padding: 3rem 2rem; text-align: center; display: none;
+  }
+  .pay-success.show { display: block; }
+  .pay-success-icon {
+    font-size: 3rem; margin-bottom: 1rem;
+    animation: pop 0.5s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .pay-success-title {
+    font-family: 'Cinzel Decorative', serif; font-size: 1.4rem;
+    color: var(--manepear); margin-bottom: 0.5rem;
+  }
+  .pay-success-sub { font-style: italic; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<!-- NAV -->
+<header>
+  <nav>
+    <a href="#" class="nav-logo">
+      <img src="/mnt/user-data/uploads/copy_ADF4E957-7934-4F66-876B-44057A804322.jpeg" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:6px;border:1px solid rgba(168,85,247,0.4);">
+      MultiverseFFA
+    </a>
+    <ul class="nav-links">
+      <li><a href="#ranks">Ranks</a></li>
+      <li><a href="#compare">Compare</a></li>
+      <li><a href="#about">About</a></li>
+    </ul>
+    <div class="nav-right">
+      <button class="nav-server" onclick="copyIP()">multiverseffa.net ⎘</button>
+      <a href="https://discord.gg/RxcyZVWfB" target="_blank" rel="noopener noreferrer" class="nav-discord">Discord</a>
+    </div>
+  </nav>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <img src="/mnt/user-data/uploads/copy_ADF4E957-7934-4F66-876B-44057A804322.jpeg"
+       alt="MultiverseFFA"
+       style="width:220px;height:220px;object-fit:cover;border-radius:16px;margin-bottom:1.8rem;
+              box-shadow:0 0 60px rgba(168,85,247,0.55), 0 0 120px rgba(168,85,247,0.2);
+              border:2px solid rgba(168,85,247,0.4);
+              animation: bob 3s ease-in-out infinite;">
+  <p class="hero-eyebrow">∴ MultiverseFFA Server Store ∴</p>
+  <h1 class="hero-title">Dominate Every<br><em>Universe</em></h1>
+  <p class="hero-sub">Grab a rank, flex on everyone, and claim your place across all dimensions.</p>
+  <div class="hero-btns">
+    <a href="#ranks" class="btn btn-gold">View Ranks</a>
+    <a href="#compare" class="btn btn-ghost">Compare Perks</a>
+  </div>
+</section>
+
+<!-- MAIN BODY -->
+<main class="page-body">
+
+  <!-- RANKS -->
+  <div>
+    <div class="sh reveal" id="ranks">
+      <span class="sh-label">∴ Choose Your Rank ∴</span>
+      <h2 class="sh-title">The Four Pillars of Power</h2>
+      <div class="sh-line"></div>
+    </div>
+
+    <div class="ranks-grid">
+
+      <!-- theobaldthebird -->
+      <div class="rank-card rank-theobald reveal d1">
+        <div class="rank-icon-wrap">🐦</div>
+        <div class="rank-info">
+          <span class="rank-name">theobaldthebird</span>
+          <span class="rank-desc">Take flight above the common folk. A dignified start.</span>
+          <div class="rank-perks-row">
+            <span class="perk-tag">Custom Prefix</span>
+            <span class="perk-tag">Colored Name</span>
+            <span class="perk-tag">Starter Kit</span>
+            <span class="perk-tag">Discord Role</span>
+          </div>
+        </div>
+        <div class="rank-buy-col">
+          <span class="rank-price"><sup>$</sup>4.99</span>
+          <button class="rank-buy-btn" onclick="openPayModal('theobaldthebird','🐦','4.99','theobald')">Claim</button>
+        </div>
+      </div>
+
+      <!-- manepear -->
+      <div class="rank-card rank-manepear reveal d2">
+        <div class="rank-icon-wrap">🍐</div>
+        <div class="rank-info">
+          <span class="rank-name">manepear</span>
+          <span class="rank-desc">Sweet power for those who know how to wield it.</span>
+          <div class="rank-perks-row">
+            <span class="perk-tag">All Bird Perks</span>
+            <span class="perk-tag">Particle Effects</span>
+            <span class="perk-tag">Manepear Kit</span>
+            <span class="perk-tag">Custom Kill Msg</span>
+            <span class="perk-tag">/nick</span>
+          </div>
+        </div>
+        <div class="rank-buy-col">
+          <span class="rank-price"><sup>$</sup>9.99</span>
+          <button class="rank-buy-btn" onclick="openPayModal('manepear','🍐','9.99','manepear')">Claim</button>
+        </div>
+      </div>
+
+      <!-- Flamefrags -->
+      <div class="rank-card rank-flamefrags reveal d3">
+        <div class="rank-icon-wrap">🔥</div>
+        <div class="rank-info">
+          <span class="rank-name">Flamefrags</span>
+          <span class="rank-desc">Leave nothing but ash in your wake. The realm trembles.</span>
+          <div class="rank-perks-row">
+            <span class="perk-tag">All Pear Perks</span>
+            <span class="perk-tag">Join Full Server</span>
+            <span class="perk-tag">Flame Kit</span>
+            <span class="perk-tag">Custom Chat Color</span>
+            <span class="perk-tag">Exclusive Cosmetics</span>
+            <span class="perk-tag">/hat</span>
+          </div>
+        </div>
+        <div class="rank-buy-col">
+          <span class="rank-price"><sup>$</sup>19.99</span>
+          <button class="rank-buy-btn" onclick="openPayModal('Flamefrags','🔥','19.99','flamefrags')">Claim</button>
+        </div>
+      </div>
+
+      <!-- wemmbu -->
+      <div class="rank-card rank-wemmbu reveal d4">
+        <div class="badge-popular">Top Tier</div>
+        <div class="rank-icon-wrap">💀</div>
+        <div class="rank-info">
+          <span class="rank-name">wemmbu</span>
+          <span class="rank-desc">Absolute dominion. The name that echoes through the realm.</span>
+          <div class="rank-perks-row">
+            <span class="perk-tag">All Flame Perks</span>
+            <span class="perk-tag">MOTD Feature</span>
+            <span class="perk-tag">wemmbu Kit</span>
+            <span class="perk-tag">Animated Prefix</span>
+            <span class="perk-tag">Monthly Bonus</span>
+            <span class="perk-tag">VIP Lounge</span>
+            <span class="perk-tag">Custom Join Msg</span>
+          </div>
+        </div>
+        <div class="rank-buy-col">
+          <span class="rank-price"><sup>$</sup>34.99</span>
+          <button class="rank-buy-btn" onclick="openPayModal('wemmbu','💀','34.99','wemmbu')">Claim</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- COMPARE TABLE -->
+    <div class="sh reveal" id="compare" style="margin-top:3rem">
+      <span class="sh-label">∴ Side by Side ∴</span>
+      <h2 class="sh-title">Perk Comparison</h2>
+      <div class="sh-line"></div>
+    </div>
+
+    <div class="reveal" style="background:var(--surface);border:1px solid var(--border);padding:1.5rem;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Perk</th>
+            <th style="color:var(--theobald)">🐦 Bird</th>
+            <th style="color:var(--manepear)">🍐 Pear</th>
+            <th style="color:var(--flamefrags)">🔥 Frags</th>
+            <th style="color:var(--wemmbu)">💀 wemmbu</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Custom prefix</td><td><span class="ct ct-b">✦</span></td><td><span class="ct ct-g">✦</span></td><td><span class="ct ct-o">✦</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>Colored name</td><td><span class="ct ct-b">✦</span></td><td><span class="ct ct-g">✦</span></td><td><span class="ct ct-o">✦</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>Exclusive kit</td><td><span class="ct ct-b">✦</span></td><td><span class="ct ct-g">✦</span></td><td><span class="ct ct-o">✦</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>Particle effects</td><td><span class="cx">✕</span></td><td><span class="ct ct-g">✦</span></td><td><span class="ct ct-o">✦</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>Custom kill msg</td><td><span class="cx">✕</span></td><td><span class="ct ct-g">✦</span></td><td><span class="ct ct-o">✦</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>/nick</td><td><span class="cx">✕</span></td><td><span class="ct ct-g">✦</span></td><td><span class="ct ct-o">✦</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>Join full server</td><td><span class="cx">✕</span></td><td><span class="cx">✕</span></td><td><span class="ct ct-o">✦</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>Custom chat color</td><td><span class="cx">✕</span></td><td><span class="cx">✕</span></td><td><span class="ct ct-o">✦</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>Animated prefix</td><td><span class="cx">✕</span></td><td><span class="cx">✕</span></td><td><span class="cx">✕</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>Server MOTD</td><td><span class="cx">✕</span></td><td><span class="cx">✕</span></td><td><span class="cx">✕</span></td><td><span class="ct ct-p">✦</span></td></tr>
+          <tr><td>Monthly bonus</td><td><span class="cx">✕</span></td><td><span class="cx">✕</span></td><td><span class="cx">✕</span></td><td><span class="ct ct-p">✦</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="about">
+
+    <!-- Server IP -->
+    <div class="sidebar-card reveal">
+      <p class="sidebar-title">⚔ Connect to the Realm</p>
+      <div class="ip-box" onclick="copyIP()" id="ipbox">
+        <span class="ip-text" id="iptext">multiverseffa.net</span>
+        <span class="ip-copy" id="ipcopy">Click to copy</span>
+      </div>
+      <a href="https://discord.gg/RxcyZVWfB" target="_blank" rel="noopener noreferrer" class="btn btn-gold" style="width:100%;text-align:center;display:block;padding:0.7rem;clip-path:none;font-size:0.65rem;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff">Join Discord</a>
+    </div>
+
+    <!-- Recent payments -->
+    <div class="sidebar-card reveal">
+      <p class="sidebar-title">⚡ Recent Supporters</p>
+      <div class="payment-list">
+        <div class="payment-item">
+          <div class="payment-avatar"><img src="https://minotar.net/avatar/Steve" alt=""></div>
+          <div><div class="payment-name">DarkKnight99</div><div class="payment-rank" style="color:var(--wemmbu)">wemmbu</div></div>
+        </div>
+        <div class="payment-item">
+          <div class="payment-avatar"><img src="https://minotar.net/avatar/Alex" alt=""></div>
+          <div><div class="payment-name">VoidWalker</div><div class="payment-rank" style="color:var(--flamefrags)">Flamefrags</div></div>
+        </div>
+        <div class="payment-item">
+          <div class="payment-avatar"><img src="https://minotar.net/avatar/Herobrine" alt=""></div>
+          <div><div class="payment-name">NightQueen</div><div class="payment-rank" style="color:var(--manepear)">manepear</div></div>
+        </div>
+        <div class="payment-item">
+          <div class="payment-avatar"><img src="https://minotar.net/avatar/Notch" alt=""></div>
+          <div><div class="payment-name">xX_Shadow_Xx</div><div class="payment-rank" style="color:var(--theobald)">theobaldthebird</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top supporter -->
+    <div class="sidebar-card reveal" style="text-align:center">
+      <p class="sidebar-title">👑 Top Supporter</p>
+      <img src="https://minotar.net/body/Steve" alt="" style="width:60px;margin:0 auto 0.5rem;display:block;image-rendering:pixelated">
+      <div style="font-family:'Cinzel',serif;font-size:0.85rem;color:var(--wemmbu)">WV1_</div>
+      <div style="font-size:0.75rem;color:var(--muted);font-style:italic">Most spent this year</div>
+    </div>
+
+    <!-- EULA note -->
+    <div class="sidebar-card reveal" style="font-size:0.78rem;color:var(--muted)">
+      <p class="sidebar-title">📜 EULA Compliance</p>
+      <p style="font-style:italic">All ranks are cosmetic and do not provide pay-to-win advantages. Compliant with Minecraft's EULA.</p>
+    </div>
+
+  </aside>
+
+</main>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">⚔ MultiverseFFA</div>
+  <p class="footer-sub">"Where every universe collides."</p>
+  <div class="pay-icons">
+    <span>VISA</span><span>Mastercard</span><span>PayPal</span><span>Apple Pay</span><span>Google Pay</span>
+  </div>
+  <ul class="footer-links">
+    <li><a href="https://discord.gg/RxcyZVWfB" target="_blank" rel="noopener noreferrer">Discord</a></li>
+    <li><a href="#">Rules</a></li>
+    <li><a href="#">Support</a></li>
+    <li><a href="#">Refund Policy</a></li>
+    <li><a href="#">EULA</a></li>
+  </ul>
+  <p class="footer-copy">© 2026 MultiverseFFA · Not affiliated with Mojang or Microsoft</p>
+</footer>
+
+<!-- PAYMENT MODAL -->
+<div class="modal-backdrop" id="payModal" role="dialog" aria-modal="true" aria-label="Payment">
+  <div class="modal" id="modalBox">
+
+    <!-- Header -->
+    <div class="modal-header">
+      <div class="modal-rank-icon" id="modalIcon">🐦</div>
+      <div class="modal-rank-info">
+        <span class="modal-eyebrow">∴ Claiming Rank ∴</span>
+        <span class="modal-rank-name" id="modalRankName">theobaldthebird</span>
+      </div>
+      <div class="modal-price-wrap">
+        <span class="modal-price-label">Total</span>
+        <span class="modal-price-amount" id="modalPrice"><sup>$</sup>4.99</span>
+      </div>
+      <button class="modal-close" onclick="closePayModal()" aria-label="Close">✕</button>
+    </div>
+
+    <!-- Method selector -->
+    <div class="pay-methods">
+      <span class="pay-methods-label">∴ Choose Payment Method ∴</span>
+      <div class="pay-methods-grid">
+
+        <button class="pay-method-btn active" onclick="selectMethod('card',this)">
+          <div class="pay-method-icon">
+            <!-- Card SVG -->
+            <svg width="32" height="20" viewBox="0 0 32 20" fill="none">
+              <rect x="0.5" y="0.5" width="31" height="19" rx="2.5" stroke="currentColor" stroke-opacity="0.4"/>
+              <rect x="0" y="5" width="32" height="4" fill="currentColor" opacity="0.25"/>
+              <rect x="3" y="13" width="8" height="2" rx="1" fill="currentColor" opacity="0.4"/>
+              <rect x="13" y="13" width="5" height="2" rx="1" fill="currentColor" opacity="0.3"/>
+            </svg>
+          </div>
+          <span class="pay-method-name">Card</span>
+        </button>
+
+        <button class="pay-method-btn" onclick="selectMethod('applepay',this)">
+          <div class="pay-method-icon">
+            <!-- Apple SVG -->
+            <svg width="20" height="24" viewBox="0 0 20 24" fill="currentColor" opacity="0.75">
+              <path d="M16.5 12.4c0-3.2 2.6-4.7 2.7-4.8-1.5-2.1-3.8-2.4-4.6-2.4-2-.2-3.8 1.2-4.8 1.2-1 0-2.5-1.1-4.1-1.1C3.5 5.4 1 7 .6 9.7c-.9 2.8.2 7.1 1.8 9.4.8 1.2 1.8 2.5 3.1 2.4 1.2-.1 1.7-.8 3.2-.8s1.9.8 3.2.7c1.3 0 2.2-1.2 3-2.4.9-1.3 1.3-2.7 1.3-2.7-.1 0-2.7-1.1-2.7-4z"/>
+              <path d="M13.5 3.5c.7-.8 1.1-2 1-3.2-1 .1-2.2.7-2.9 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.5 2.9-1.2z"/>
+            </svg>
+          </div>
+          <span class="pay-method-name">Apple Pay</span>
+        </button>
+
+        <button class="pay-method-btn" onclick="selectMethod('googlepay',this)">
+          <div class="pay-method-icon">
+            <!-- G SVG -->
+            <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+              <path d="M21 11.25c0-.73-.06-1.45-.19-2.14H11v4.05h5.6a4.8 4.8 0 01-2.08 3.15v2.62h3.37C19.88 17.1 21 14.4 21 11.25z" fill="#4285F4" opacity="0.85"/>
+              <path d="M11 21c2.7 0 4.97-.9 6.63-2.43l-3.24-2.51c-.9.6-2.04.96-3.39.96-2.61 0-4.82-1.76-5.61-4.12H2.05v2.6C3.7 18.8 7.1 21 11 21z" fill="#34A853" opacity="0.85"/>
+              <path d="M5.39 12.9A5.97 5.97 0 015.07 11c0-.66.11-1.31.32-1.9V6.5H2.05A9.99 9.99 0 001 11c0 1.62.39 3.16 1.05 4.5l3.34-2.6z" fill="#FBBC05" opacity="0.85"/>
+              <path d="M11 4.98c1.47 0 2.79.5 3.82 1.5l2.87-2.87C15.97 1.99 13.7 1 11 1 7.1 1 3.7 3.2 2.05 6.5L5.4 9.1C6.18 6.74 8.39 4.98 11 4.98z" fill="#EA4335" opacity="0.85"/>
+            </svg>
+          </div>
+          <span class="pay-method-name">Google Pay</span>
+        </button>
+
+        <button class="pay-method-btn" onclick="selectMethod('paypal',this)">
+          <div class="pay-method-icon">
+            <!-- PayPal P SVG -->
+            <svg width="22" height="26" viewBox="0 0 22 26" fill="none">
+              <path d="M18.2 3.5C17.1 2.3 15.1 1.8 12.6 1.8H5.5a1 1 0 00-1 .85L1.7 18.7a.6.6 0 00.6.7h4.3l1.1-6.9-.03.2a1 1 0 011-.85h2.1c4 0 7.1-1.62 8-6.3.03-.14.05-.27.07-.4.27-1.7-.01-2.85-.67-3.65z" fill="#009cde" opacity="0.85"/>
+              <path d="M19 7.2c-.02.13-.04.26-.07.4-.9 4.68-4 6.3-8 6.3H8.8a1 1 0 00-1 .85L6.57 22.7a.6.6 0 00.6.7h3.7a.88.88 0 00.87-.74l.03-.2.69-4.38.04-.25a.88.88 0 01.87-.74h.55c3.54 0 6.32-1.44 7.13-5.6.34-1.74.16-3.19-.65-4.22A3.5 3.5 0 0019 7.2z" fill="#003087" opacity="0.85"/>
+            </svg>
+          </div>
+          <span class="pay-method-name">PayPal</span>
+        </button>
+
+        <button class="pay-method-btn" onclick="selectMethod('crypto',this)">
+          <div class="pay-method-icon">
+            <!-- Bitcoin-ish SVG -->
+            <svg width="20" height="24" viewBox="0 0 20 24" fill="currentColor" opacity="0.75">
+              <path d="M14.5 10.5c.6-.8.9-1.8.7-2.9-.4-2.3-2.5-3.1-5.3-3.1H5.5L4 17h4.5l.4-2.4h1.2c2.7 0 5-.9 5.4-3.4.2-1.1 0-2-.9-2.7zM9.8 12.5H8.3l.5-3h1.4c1.2 0 2 .3 1.8 1.4-.2 1.1-1.2 1.6-2.2 1.6zm.9-5.5H9.3l.4-2.5h1.4c1 0 1.7.2 1.5 1.2-.2.9-.9 1.3-1.9 1.3z"/>
+              <path d="M7 2l-.5 3.5M6 19l-.5 3M14.5 3.5L14 7M13.5 17l-.5 3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <span class="pay-method-name">Crypto</span>
+        </button>
+
+        <button class="pay-method-btn" onclick="selectMethod('bank',this)">
+          <div class="pay-method-icon">
+            <!-- Bank SVG -->
+            <svg width="26" height="22" viewBox="0 0 26 22" fill="currentColor" opacity="0.65">
+              <path d="M13 1L1 7h24L13 1z"/>
+              <rect x="3" y="8" width="3" height="9" rx="0.5"/>
+              <rect x="8.5" y="8" width="3" height="9" rx="0.5"/>
+              <rect x="14.5" y="8" width="3" height="9" rx="0.5"/>
+              <rect x="20" y="8" width="3" height="9" rx="0.5"/>
+              <rect x="1" y="18" width="24" height="2" rx="0.5"/>
+            </svg>
+          </div>
+          <span class="pay-method-name">Bank</span>
+        </button>
+
+      </div>
+    </div>
+
+    <!-- Form area -->
+    <div class="pay-form-area">
+
+      <!-- SUCCESS -->
+      <div class="pay-success" id="paySuccess">
+        <div class="pay-success-icon">✦</div>
+        <div class="pay-success-title">Payment Sent!</div>
+        <p class="pay-success-sub">Your rank will be applied within 60 seconds.<br>Join <strong>multiverseffa.net</strong> to claim it.</p>
+      </div>
+
+      <!-- CARD PANEL -->
+      <div class="pay-panel active" id="panel-card">
+        <div class="field-group">
+          <label class="field-label">Minecraft Username</label>
+          <input type="text" class="field-input" id="mc-username" placeholder="YourIGN" maxlength="16" autocomplete="off">
+          <span class="field-error" id="err-username">Please enter your Minecraft username.</span>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Card Number</label>
+          <div class="field-card-wrap">
+            <input type="text" class="field-input" id="card-number" placeholder="•••• •••• •••• ••••" maxlength="19" inputmode="numeric" autocomplete="cc-number">
+            <span class="field-card-scheme" id="card-scheme"></span>
+          </div>
+          <span class="field-error" id="err-card">Please enter a valid card number.</span>
+        </div>
+        <div class="field-row">
+          <div>
+            <label class="field-label">Expiry</label>
+            <input type="text" class="field-input" id="card-expiry" placeholder="MM / YY" maxlength="7" inputmode="numeric" autocomplete="cc-exp">
+            <span class="field-error" id="err-expiry">Invalid expiry date.</span>
+          </div>
+          <div>
+            <label class="field-label">CVC</label>
+            <input type="text" class="field-input" id="card-cvc" placeholder="•••" maxlength="4" inputmode="numeric" autocomplete="cc-csc">
+            <span class="field-error" id="err-cvc">Invalid CVC.</span>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Name on Card</label>
+          <input type="text" class="field-input" id="card-name" placeholder="YOUR NAME" autocomplete="cc-name">
+        </div>
+        <button class="pay-submit" id="cardSubmitBtn" onclick="submitCard()">
+          Complete Purchase
+        </button>
+        <div class="pay-secure">
+          <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M5 0L1 2v4c0 2.2 1.7 4.3 4 5 2.3-.7 4-2.8 4-5V2L5 0z"/></svg>
+          256-bit SSL Encryption &nbsp;·&nbsp; Secure Checkout
+        </div>
+      </div>
+
+      <!-- APPLE PAY PANEL -->
+      <div class="pay-panel" id="panel-applepay">
+        <div class="field-group">
+          <label class="field-label">Minecraft Username</label>
+          <input type="text" class="field-input" placeholder="YourIGN" maxlength="16" autocomplete="off">
+        </div>
+        <button class="express-pay-btn apple-pay-btn" onclick="submitExpress('Apple Pay')">
+          <svg width="20" height="24" viewBox="0 0 20 24" fill="#000">
+            <path d="M16.5 12.4c0-3.2 2.6-4.7 2.7-4.8-1.5-2.1-3.8-2.4-4.6-2.4-2-.2-3.8 1.2-4.8 1.2-1 0-2.5-1.1-4.1-1.1C3.5 5.4 1 7 .6 9.7c-.9 2.8.2 7.1 1.8 9.4.8 1.2 1.8 2.5 3.1 2.4 1.2-.1 1.7-.8 3.2-.8s1.9.8 3.2.7c1.3 0 2.2-1.2 3-2.4.9-1.3 1.3-2.7 1.3-2.7-.1 0-2.7-1.1-2.7-4z"/>
+            <path d="M13.5 3.5c.7-.8 1.1-2 1-3.2-1 .1-2.2.7-2.9 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.5 2.9-1.2z"/>
+          </svg>
+          <span class="express-pay-label">Pay with Apple Pay</span>
+        </button>
+        <div class="pay-secure">
+          <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M5 0L1 2v4c0 2.2 1.7 4.3 4 5 2.3-.7 4-2.8 4-5V2L5 0z"/></svg>
+          Authenticated via Touch ID / Face ID
+        </div>
+      </div>
+
+      <!-- GOOGLE PAY PANEL -->
+      <div class="pay-panel" id="panel-googlepay">
+        <div class="field-group">
+          <label class="field-label">Minecraft Username</label>
+          <input type="text" class="field-input" placeholder="YourIGN" maxlength="16" autocomplete="off">
+        </div>
+        <button class="express-pay-btn google-pay-btn" onclick="submitExpress('Google Pay')">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+            <path d="M21 11.25c0-.73-.06-1.45-.19-2.14H11v4.05h5.6a4.8 4.8 0 01-2.08 3.15v2.62h3.37C19.88 17.1 21 14.4 21 11.25z" fill="#4285F4"/>
+            <path d="M11 21c2.7 0 4.97-.9 6.63-2.43l-3.24-2.51c-.9.6-2.04.96-3.39.96-2.61 0-4.82-1.76-5.61-4.12H2.05v2.6C3.7 18.8 7.1 21 11 21z" fill="#34A853"/>
+            <path d="M5.39 12.9A5.97 5.97 0 015.07 11c0-.66.11-1.31.32-1.9V6.5H2.05A9.99 9.99 0 001 11c0 1.62.39 3.16 1.05 4.5l3.34-2.6z" fill="#FBBC05"/>
+            <path d="M11 4.98c1.47 0 2.79.5 3.82 1.5l2.87-2.87C15.97 1.99 13.7 1 11 1 7.1 1 3.7 3.2 2.05 6.5L5.4 9.1C6.18 6.74 8.39 4.98 11 4.98z" fill="#EA4335"/>
+          </svg>
+          <span class="express-pay-label" style="color:#fff">Pay with Google Pay</span>
+        </button>
+        <div class="pay-secure">
+          <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M5 0L1 2v4c0 2.2 1.7 4.3 4 5 2.3-.7 4-2.8 4-5V2L5 0z"/></svg>
+          Secured by your Google account
+        </div>
+      </div>
+
+      <!-- PAYPAL PANEL -->
+      <div class="pay-panel" id="panel-paypal">
+        <div class="field-group">
+          <label class="field-label">Minecraft Username</label>
+          <input type="text" class="field-input" placeholder="YourIGN" maxlength="16" autocomplete="off">
+        </div>
+        <button class="express-pay-btn paypal-btn" onclick="submitExpress('PayPal')">
+          <svg width="22" height="26" viewBox="0 0 22 26" fill="none">
+            <path d="M18.2 3.5C17.1 2.3 15.1 1.8 12.6 1.8H5.5a1 1 0 00-1 .85L1.7 18.7a.6.6 0 00.6.7h4.3l1.1-6.9-.03.2a1 1 0 011-.85h2.1c4 0 7.1-1.62 8-6.3.03-.14.05-.27.07-.4.27-1.7-.01-2.85-.67-3.65z" fill="#009cde"/>
+            <path d="M19 7.2c-.02.13-.04.26-.07.4-.9 4.68-4 6.3-8 6.3H8.8a1 1 0 00-1 .85L6.57 22.7a.6.6 0 00.6.7h3.7a.88.88 0 00.87-.74l.03-.2.69-4.38.04-.25a.88.88 0 01.87-.74h.55c3.54 0 6.32-1.44 7.13-5.6.34-1.74.16-3.19-.65-4.22A3.5 3.5 0 0019 7.2z" fill="#003087"/>
+          </svg>
+          <span class="express-pay-label">Continue with PayPal</span>
+        </button>
+        <div class="pay-secure">
+          <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M5 0L1 2v4c0 2.2 1.7 4.3 4 5 2.3-.7 4-2.8 4-5V2L5 0z"/></svg>
+          Buyer protection included
+        </div>
+      </div>
+
+      <!-- CRYPTO PANEL -->
+      <div class="pay-panel" id="panel-crypto">
+        <div class="field-group">
+          <label class="field-label">Minecraft Username</label>
+          <input type="text" class="field-input" placeholder="YourIGN" maxlength="16" autocomplete="off">
+        </div>
+        <span class="field-label" style="margin-bottom:0.6rem;display:block">Select Coin</span>
+        <div class="crypto-options">
+          <div class="crypto-option selected" onclick="selectCrypto(this,'BTC','bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh')">
+            <span class="crypto-symbol">BTC</span>
+            <span class="crypto-name">Bitcoin</span>
+          </div>
+          <div class="crypto-option" onclick="selectCrypto(this,'ETH','0x742d35Cc6634C0532925a3b844Bc454e4438f44e')">
+            <span class="crypto-symbol">ETH</span>
+            <span class="crypto-name">Ethereum</span>
+          </div>
+          <div class="crypto-option" onclick="selectCrypto(this,'USDC','0x742d35Cc6634C0532925a3b844Bc454e4438f44e')">
+            <span class="crypto-symbol">USDC</span>
+            <span class="crypto-name">USD Coin</span>
+          </div>
+          <div class="crypto-option" onclick="selectCrypto(this,'LTC','LQfHGtbqmH8rc4RQfGFc4E4XasZF6cVb2h')">
+            <span class="crypto-symbol">LTC</span>
+            <span class="crypto-name">Litecoin</span>
+          </div>
+        </div>
+        <span class="field-label" style="margin-bottom:0.4rem;display:block">Send to Address</span>
+        <div class="crypto-address-wrap">
+          <span class="crypto-address" id="cryptoAddr">bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh</span>
+          <button class="crypto-copy-btn" onclick="copyCryptoAddr()">Copy</button>
+        </div>
+        <button class="pay-submit" onclick="submitExpress('Crypto')">I've Sent Payment</button>
+        <div class="pay-secure">
+          <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M5 0L1 2v4c0 2.2 1.7 4.3 4 5 2.3-.7 4-2.8 4-5V2L5 0z"/></svg>
+          Confirm after 1 network confirmation
+        </div>
+      </div>
+
+      <!-- BANK TRANSFER PANEL -->
+      <div class="pay-panel" id="panel-bank">
+        <div class="field-group">
+          <label class="field-label">Minecraft Username</label>
+          <input type="text" class="field-input" placeholder="YourIGN" maxlength="16" autocomplete="off">
+        </div>
+        <div class="bank-info">
+          <div class="bank-row">
+            <span class="bank-key">Bank Name</span>
+            <span class="bank-val">MultiverseBank NA</span>
+          </div>
+          <div class="bank-row">
+            <span class="bank-key">Account Name</span>
+            <span class="bank-val">MultiverseFFA LLC</span>
+          </div>
+          <div class="bank-row">
+            <span class="bank-key">Routing No.</span>
+            <span class="bank-val">021000089</span>
+          </div>
+          <div class="bank-row">
+            <span class="bank-key">Account No.</span>
+            <span class="bank-val">••• ••• 4421</span>
+          </div>
+          <div class="bank-row">
+            <span class="bank-key">Reference</span>
+            <span class="bank-val" id="bankRef">MV-RANK-????</span>
+          </div>
+        </div>
+        <button class="pay-submit" onclick="submitExpress('Bank Transfer')">I've Initiated Transfer</button>
+        <div class="pay-secure">
+          <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M5 0L1 2v4c0 2.2 1.7 4.3 4 5 2.3-.7 4-2.8 4-5V2L5 0z"/></svg>
+          Allow 1-3 business days to process
+        </div>
+      </div>
+
+    </div><!-- /pay-form-area -->
+  </div><!-- /modal -->
+</div><!-- /modal-backdrop -->
+
+<script>
+  // Particles
+  const pc = document.getElementById('particles');
+  const colors = ['#a855f7','#c060f0','#7c3aed','#d08ef8'];
+  for(let i=0;i<28;i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    p.style.cssText=`left:${Math.random()*100}%;bottom:-4px;width:${1+Math.random()*2}px;height:${1+Math.random()*2}px;background:${colors[Math.floor(Math.random()*colors.length)]};animation-duration:${9+Math.random()*13}s;animation-delay:${Math.random()*10}s`;
+    pc.appendChild(p);
+  }
+
+  // Scroll reveal
+  const obs = new IntersectionObserver(entries=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('visible'); obs.unobserve(e.target); } });
+  },{threshold:0.1});
+  document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+
+  // IP copy
+  function copyIP(){
+    navigator.clipboard?.writeText('multiverseffa.net');
+    const el=document.getElementById('ipcopy');
+    el.textContent='Copied!'; el.classList.add('ip-copied');
+    setTimeout(()=>{ el.textContent='Click to copy'; el.classList.remove('ip-copied'); },2000);
+  }
+
+  /* ============ PAYMENT MODAL ============ */
+  const rankColors = {
+    theobald: 'var(--theobald)',
+    manepear: 'var(--manepear)',
+    flamefrags: 'var(--flamefrags)',
+    wemmbu: 'var(--wemmbu)'
+  };
+
+  let currentRank = {};
+
+  function openPayModal(name, icon, price, colorKey) {
+    currentRank = { name, icon, price, colorKey };
+
+    document.getElementById('modalIcon').textContent = icon;
+    document.getElementById('modalRankName').textContent = name;
+    document.getElementById('modalPrice').innerHTML = `<sup>$</sup>${price}`;
+    document.getElementById('modalRankName').style.color = rankColors[colorKey] || 'var(--light)';
+
+    // Bank reference
+    document.getElementById('bankRef').textContent = 'MV-' + name.toUpperCase().replace(/\s/g,'').slice(0,6) + '-' + Math.floor(1000+Math.random()*9000);
+
+    // Reset to card panel
+    selectMethodByKey('card');
+    resetSuccess();
+    clearErrors();
+
+    document.getElementById('payModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closePayModal() {
+    document.getElementById('payModal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  // Close on backdrop click
+  document.getElementById('payModal').addEventListener('click', function(e){
+    if(e.target === this) closePayModal();
+  });
+
+  // Close on Escape
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape') closePayModal();
+  });
+
+  /* Method selection */
+  let activeMethod = 'card';
+
+  function selectMethod(key, btn) {
+    activeMethod = key;
+    document.querySelectorAll('.pay-method-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.pay-panel').forEach(p => p.classList.remove('active'));
+    const panel = document.getElementById('panel-' + key);
+    if(panel) panel.classList.add('active');
+    resetSuccess();
+    clearErrors();
+  }
+
+  function selectMethodByKey(key) {
+    activeMethod = key;
+    document.querySelectorAll('.pay-method-btn').forEach((b,i) => {
+      b.classList.remove('active');
+      if(b.getAttribute('onclick') && b.getAttribute('onclick').includes(`'${key}'`)) b.classList.add('active');
+    });
+    document.querySelectorAll('.pay-panel').forEach(p => p.classList.remove('active'));
+    const panel = document.getElementById('panel-' + key);
+    if(panel) panel.classList.add('active');
+  }
+
+  /* Card formatting */
+  const cardInput = document.getElementById('card-number');
+  const schemeEl = document.getElementById('card-scheme');
+
+  cardInput.addEventListener('input', function(){
+    let v = this.value.replace(/\D/g,'').slice(0,16);
+    this.value = v.replace(/(.{4})/g,'$1 ').trim();
+    // Detect scheme
+    const n = v[0];
+    if(n==='4') schemeEl.textContent='VISA';
+    else if(n==='5') schemeEl.textContent='MC';
+    else if(n==='3') schemeEl.textContent='AMEX';
+    else if(n==='6') schemeEl.textContent='DISC';
+    else schemeEl.textContent='';
+  });
+
+  document.getElementById('card-expiry').addEventListener('input', function(){
+    let v = this.value.replace(/\D/g,'');
+    if(v.length>=2) v = v.slice(0,2) + ' / ' + v.slice(2,4);
+    this.value = v;
+  });
+
+  document.getElementById('card-cvc').addEventListener('input', function(){
+    this.value = this.value.replace(/\D/g,'').slice(0,4);
+  });
+
+  /* Validation helpers */
+  function showError(id, errId) {
+    document.getElementById(id).classList.add('error');
+    document.getElementById(errId).classList.add('show');
+  }
+  function clearErrors() {
+    document.querySelectorAll('.field-input').forEach(i=>i.classList.remove('error'));
+    document.querySelectorAll('.field-error').forEach(i=>i.classList.remove('show'));
+  }
+
+  /* Card submit */
+  function submitCard() {
+    clearErrors();
+    let valid = true;
+
+    const username = document.getElementById('mc-username').value.trim();
+    const cardNum = document.getElementById('card-number').value.replace(/\s/g,'');
+    const expiry = document.getElementById('card-expiry').value;
+    const cvc = document.getElementById('card-cvc').value;
+
+    if(!username) { showError('mc-username','err-username'); valid=false; }
+    if(cardNum.length < 13) { showError('card-number','err-card'); valid=false; }
+    if(expiry.replace(/\D/g,'').length < 4) { showError('card-expiry','err-expiry'); valid=false; }
+    if(cvc.length < 3) { showError('card-cvc','err-cvc'); valid=false; }
+
+    if(!valid) return;
+
+    const btn = document.getElementById('cardSubmitBtn');
+    btn.classList.add('loading');
+    btn.textContent = 'Processing…';
+
+    // Simulate processing delay
+    setTimeout(()=>{ showSuccess(); btn.classList.remove('loading'); btn.textContent='Complete Purchase'; }, 1800);
+  }
+
+  function submitExpress(method) {
+    showSuccess();
+  }
+
+  function showSuccess() {
+    document.querySelectorAll('.pay-panel').forEach(p=>p.classList.remove('active'));
+    const s = document.getElementById('paySuccess');
+    s.classList.add('show');
+    // Auto-close after 4s
+    setTimeout(closePayModal, 4000);
+  }
+
+  function resetSuccess() {
+    document.getElementById('paySuccess').classList.remove('show');
+  }
+
+  /* Crypto */
+  let currentCryptoAddr = 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh';
+
+  function selectCrypto(el, symbol, addr) {
+    document.querySelectorAll('.crypto-option').forEach(o=>o.classList.remove('selected'));
+    el.classList.add('selected');
+    currentCryptoAddr = addr;
+    document.getElementById('cryptoAddr').textContent = addr;
+  }
+
+  function copyCryptoAddr() {
+    navigator.clipboard?.writeText(currentCryptoAddr);
+    const btn = document.querySelector('.crypto-copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(()=>{ btn.textContent='Copy'; }, 2000);
+  }
+</script>
+</body>
+</html>
